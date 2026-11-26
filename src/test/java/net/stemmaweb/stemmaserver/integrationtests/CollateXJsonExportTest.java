@@ -125,10 +125,45 @@ public class CollateXJsonExportTest extends TestCase {
         JSONObject cx = new JSONObject(response.readEntity(String.class));
         assertTrue(cx.has("name"));
         assertEquals(List.of("A", "B"), witnessList(cx));
-        JSONArray expected = new JSONArray("[[[{\"t\":\"x\",\"n\":\"x\"}],[{\"t\":\"x\",\"n\":\"x\"}]], "
-                + "[[{\"t\":\"y\",\"n\":\"y\"}],[]], "
-                + "[[{\"t\":\"z\",\"n\":\"z\"}],[{\"t\":\"w\",\"n\":\"w\"}]]]");
-        assertTrue("table was " + cx.getJSONArray("table"), expected.similar(cx.getJSONArray("table")));
+        // Check that the table looks correct
+        JSONArray table = cx.getJSONArray("table");
+        assertEquals(3, table.length());
+        for (int i = 0; i < table.length(); i++) {
+            JSONArray row = table.getJSONArray(i);
+            // All rows have length 2
+            assertEquals(2, row.length());
+            // Most cells have length 1
+            assertEquals(1, row.getJSONArray(0).length());
+            assertEquals(i == 1 ? 0 : 1, row.getJSONArray(1).length());
+            // Check the readings
+            JSONObject first = row.getJSONArray(0).optJSONObject(0);
+            JSONObject second = row.getJSONArray(1).optJSONObject(0);
+            // The readings in the first row should be the same reading
+            switch (i) {
+                case 0 -> {
+                    assertEquals("x", first.get("t"));
+                    assertEquals("x", second.get("t"));
+                    assertEquals("x", first.get("n"));
+                    assertEquals("x", second.get("n"));
+                    assertEquals(first.get("id"), second.get("id"));
+                }
+                case 1 -> {
+                    assertEquals("y", first.get("t"));
+                    assertEquals("y", first.get("n"));
+                    assertNotNull(first.get("id"));
+                    assertNull(second);
+                }
+                case 2 -> {
+                    assertEquals("z", first.get("t"));
+                    assertEquals("z", first.get("n"));
+                    assertNotNull(first.get("id"));
+                    assertEquals("w", second.get("t"));
+                    assertEquals("w", second.get("n"));
+                    assertNotNull(second.get("id"));
+                    assertNotEquals(first.get("id"), second.get("id"));
+                }
+            }
+        }
     }
 
     public void testLayerColumns() {
@@ -1177,9 +1212,9 @@ public class CollateXJsonExportTest extends TestCase {
         List<SectionModel> orig = sectionModels(origId);
         List<SectionModel> copy = sectionModels(newId);
         assertEquals(2, copy.size());
-        assertEquals(orig.get(0).getName(), copy.get(0).getName());
+        assertEquals(orig.getFirst().getName(), copy.get(0).getName());
         assertEquals("Empty section", copy.get(1).getName());
-        assertEquals(witnessTexts(origId, orig.get(0).getId()), witnessTexts(newId, copy.get(0).getId()));
+        assertEquals(witnessTexts(origId, orig.getFirst().getId()), witnessTexts(newId, copy.get(0).getId()));
         String emptyId = copy.get(1).getId();
         try (Response r = jerseyTest.target("/tradition/" + newId + "/section/" + emptyId + "/witnesses")
                 .request().get()) {
@@ -1222,7 +1257,7 @@ public class CollateXJsonExportTest extends TestCase {
 
     private Map<String, String> displayJoinSignature(String tradId) {
         List<ReadingModel> readings = jerseyTest.target("/tradition/" + tradId + "/readings")
-                .request().get(new GenericType<List<ReadingModel>>() {});
+                .request().get(new GenericType<>() {});
         Map<String, String> sig = new TreeMap<>();
         for (ReadingModel rm : readings)
             sig.put(rm.getRank() + "|" + rm.getText(),

@@ -370,10 +370,12 @@ public class CollateXJsonExporter {
             return;
         }
         String text = reading.getProperty("text", "").toString();
+        String rid = reading.getProperty("id").toString(); // constrained never to be null
         Object normal = reading.getProperty("normal_form", null);
         g.writeStartObject();
         g.writeStringField("t", text);
         g.writeStringField("n", normal == null ? text : normal.toString());
+        g.writeStringField("id", rid);
         if (reading.hasProperty("display"))
             g.writeStringField("display", reading.getProperty("display").toString());
         if (Boolean.TRUE.equals(reading.getProperty("join_next", false)))
